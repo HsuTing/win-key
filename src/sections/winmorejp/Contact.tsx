@@ -1,39 +1,15 @@
 "use client";
 import { FormEvent, useState } from "react";
-import { sendForm } from "@/utils/form";
+import { sendForm, WINMORE_JP_FORM } from "@/utils/form";
 import SectionHeading from "./SectionHeading";
 
-const SOURCE = "winmore_jp";
-
+// Values are sent as-is and must match the Google Form's choices exactly.
 const TYPES = [
-  { value: "ingot", label: "資材購入・調達相談" },
-  { value: "scrap", label: "スクラップ・原料の売却・査定" },
-  { value: "other", label: "その他" },
+  "資材購入・調達相談",
+  "スクラップ・原料の売却・査定",
+  "求人応募・人材採用関係",
+  "その他",
 ];
-
-// The shared Google Form only has name/company/email/tel/content, so the
-// inquiry source and type are folded into `content` until dedicated fields exist.
-function toSharedForm(form: HTMLFormElement): FormData {
-  const data = new FormData(form);
-  const types = data
-    .getAll("type")
-    .map((value) => TYPES.find((t) => t.value === value)?.label ?? value);
-  const message = String(data.get("message") ?? "").trim();
-  const content = [
-    `[${SOURCE}]`,
-    `ご相談種別：${types.length ? types.join("、") : "未選択"}`,
-    "",
-    message || "（内容なし）",
-  ].join("\n");
-
-  const payload = new FormData();
-  payload.set("name", String(data.get("name") ?? ""));
-  payload.set("company", String(data.get("company") ?? ""));
-  payload.set("email", String(data.get("email") ?? ""));
-  payload.set("tel", String(data.get("tel") ?? "").trim() || "-");
-  payload.set("content", content);
-  return payload;
-}
 
 function Required() {
   return <span className="ct-required">必須</span>;
@@ -49,7 +25,9 @@ export default function Contact() {
     const form = e.currentTarget;
 
     setStatus("loading");
-    const result = await sendForm(toSharedForm(form));
+    const data = new FormData(form);
+    data.delete("privacy_agree");
+    const result = await sendForm(data, WINMORE_JP_FORM);
     setStatus(result);
 
     if (result === "done") form.reset();
@@ -74,16 +52,22 @@ export default function Contact() {
         <form className="ct-form" onSubmit={handleSubmit}>
           <div className="ct-grid">
             <div className="ct-field">
-              <label htmlFor="f-company" className="ct-label">
-                貴社名 <Required />
-              </label>
-              <input id="f-company" name="company" required className="ct-input" />
-            </div>
-            <div className="ct-field">
               <label htmlFor="f-name" className="ct-label">
-                ご担当者様名 <Required />
+                お名前 <Required />
               </label>
               <input id="f-name" name="name" required className="ct-input" />
+            </div>
+            <div className="ct-field">
+              <label htmlFor="f-company" className="ct-label">
+                貴社名 <span className="ct-optional">任意</span>
+              </label>
+              <input id="f-company" name="company" className="ct-input" />
+            </div>
+            <div className="ct-field">
+              <label htmlFor="f-tel" className="ct-label">
+                お電話番号 <span className="ct-optional">任意</span>
+              </label>
+              <input id="f-tel" name="tel" type="tel" className="ct-input" />
             </div>
             <div className="ct-field">
               <label htmlFor="f-email" className="ct-label">
@@ -97,23 +81,20 @@ export default function Contact() {
                 className="ct-input"
               />
             </div>
-            <div className="ct-field">
-              <label htmlFor="f-tel" className="ct-label">
-                お電話番号 <span className="ct-optional">任意</span>
-              </label>
-              <input id="f-tel" name="tel" type="tel" className="ct-input" />
-            </div>
           </div>
 
           <fieldset className="ct-fieldset">
-            <legend>ご相談種別（複数選択可）</legend>
+            <legend>
+              ご相談種別 <Required />
+            </legend>
             <div className="ct-types">
-              {TYPES.map(({ value, label }) => (
-                <label key={value} className="ct-type">
+              {TYPES.map((label) => (
+                <label key={label} className="ct-type">
                   <input
-                    type="checkbox"
+                    type="radio"
                     name="type"
-                    value={value}
+                    value={label}
+                    required
                     className="ct-check"
                   />
                   {label}
@@ -124,9 +105,15 @@ export default function Contact() {
 
           <div className="ct-field">
             <label htmlFor="f-msg" className="ct-label">
-              お問い合わせ内容
+              お問い合わせ内容 <Required />
             </label>
-            <textarea id="f-msg" name="message" rows={6} className="ct-textarea" />
+            <textarea
+              id="f-msg"
+              name="content"
+              rows={6}
+              required
+              className="ct-textarea"
+            />
           </div>
 
           <div className="ct-privacy">
